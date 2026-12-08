@@ -390,6 +390,35 @@ def _validated_max_live_episodes(cfg: Config) -> None:
         )
 
 
+def _validated_episode_ttl(cfg: Config) -> None:
+    """Validate the sidecar episode TTL (issue #984); raise when invalid.
+
+    ``None`` and ``0`` disable the gauge expiry and stay valid. A bool is a
+    subclass of ``int`` (``float(True)`` is ``1.0``), so it must be rejected
+    before any numeric comparison. Non-numbers, NaN, infinities, and negatives
+    are configuration errors: the sidecar would otherwise coerce them into a
+    surprising TTL or silently disable expiry.
+    """
+    value = cfg.episode_ttl_seconds
+    if value is None:
+        return
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(
+            "episode_ttl_seconds must be None, 0, or a non-negative finite "
+            f"number (None or 0 disables); got {value!r}"
+        )
+    if isinstance(value, float) and not math.isfinite(value):
+        raise ValueError(
+            "episode_ttl_seconds must be None, 0, or a non-negative finite "
+            f"number (None or 0 disables); got {value!r}"
+        )
+    if value < 0:
+        raise ValueError(
+            "episode_ttl_seconds must be None, 0, or a non-negative finite "
+            f"number (None or 0 disables); got {value!r}"
+        )
+
+
 def _validated_semantic_drift_tolerance(cfg: Config) -> None:
     """Validate the goal-drift noise threshold (issue #397); raise when invalid.
 
@@ -1157,6 +1186,9 @@ class Config:
         # policy, so they are checked unconditionally; the defaults are valid.
         _validated_enforcement(self)
         _validated_max_live_episodes(self)
+        # Issue #984: None and 0 disable the sidecar episode TTL. Negatives,
+        # bools, and non-finite values used to be stored and then misread.
+        _validated_episode_ttl(self)
         # Issue #322: thresholds the detectors divide by; 0 raises
         # ZeroDivisionError at ingest time and fail-open then silently disables
         # the detector for the rest of the run.
@@ -1371,6 +1403,9 @@ class Config:
         # Monitor._configure_policy and traceback after the serve banner.
         _validated_enforcement(cfg)
         _validated_max_live_episodes(cfg)
+        # setattr bypasses __post_init__, so re-check the episode TTL after
+        # env/file layering (issue #984).
+        _validated_episode_ttl(cfg)
         # Same re-validation for the divisor thresholds set from env/file
         # (issue #322): SNAGLINE_LOOP_REPEAT_THRESHOLD=0 must abort startup
         # with a clear error, not ZeroDivisionError inside the detector.
