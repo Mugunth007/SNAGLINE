@@ -67,8 +67,7 @@ class MLOrchestrator:
         for det in base:
             if det is None or not callable(getattr(det, "observe", None)):
                 raise ValueError(
-                    "detectors must provide a callable observe; "
-                    f"got {det!r}"
+                    f"detectors must provide a callable observe; got {det!r}"
                 )
         self._base = base
         self._cfg = config or Config()

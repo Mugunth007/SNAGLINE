@@ -17,12 +17,14 @@ from snagline.monitor import Monitor
 
 
 class _Detector:
-    def observe(self, event: object) -> None:
+    @staticmethod
+    def observe(event: object) -> None:
         return None
 
 
 class _Sink:
-    def emit(self, risk: object) -> None:
+    @staticmethod
+    def emit(risk: object) -> None:
         return None
 
 
