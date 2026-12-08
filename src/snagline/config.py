@@ -522,7 +522,19 @@ def _validated_window_thresholds(cfg: Config) -> None:
     bound is the cap rather than the nominal size. Cycle mode needs two full
     periods to fit in its scan window (``[A,B,A,B]``), so a window below
     ``2 * loop_cycle_min_period`` is dead the same way.
+
+    ``loop_cycle_min_period`` and ``loop_cycle_max_period`` are real ints
+    ``>= 1`` even when cycle mode is off (issue #986). ``0`` is not a disable
+    for these knobs (unlike ``loop_window_size`` / ``cascade_window_size``).
+    ``bool`` is a subclass of ``int`` and ``True >= 1``, so a boolean period
+    used to pass and made ``2 * True`` look like a period of 1.
     """
+    for name, value in (
+        ("loop_cycle_min_period", cfg.loop_cycle_min_period),
+        ("loop_cycle_max_period", cfg.loop_cycle_max_period),
+    ):
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            raise ValueError(f"{name} must be an integer >= 1; got {value!r}")
     # A zero window is a fail-safe disable (guarded by
     # test_zero_window_size_does_not_raise_under_scaling), not a config error,
     # so only constrain the threshold when the window can actually hold it.
