@@ -239,7 +239,9 @@ def _validated_horizon(cfg: Config) -> None:
         )
     if not cfg.max_window >= 1:
         raise ValueError(f"max_window must be >= 1; got {cfg.max_window!r}")
-    if not cfg.cusum_refit_every >= 0:
+    # bool is a subclass of int, so True >= 0 and the old check stored it.
+    # 0 still disables refits; only a real non-negative number is valid.
+    if isinstance(cfg.cusum_refit_every, bool) or not cfg.cusum_refit_every >= 0:
         raise ValueError(
             f"cusum_refit_every must be >= 0 (0 disables refits); "
             f"got {cfg.cusum_refit_every!r}"
