@@ -100,6 +100,12 @@ FINDING_SEVERITY_IMPACTS: dict[str, float] = {
 
 def _validate_sensitivity(value: float, label: str) -> float:
     """Validate that a baseline sensitivity is finite and within [0.0, 100.0]."""
+    # bool is a subclass of int: float(True) is 1.0 and 0 <= True <= 100, so a
+    # boolean sensitivity would be stored as a real score (issue #983).
+    if isinstance(value, bool):
+        raise ValueError(
+            f"{label} must be a real number within [0.0, 100.0], got {value!r}"
+        )
     parsed = float(value)
     if not math.isfinite(parsed):
         raise ValueError(f"{label} must be finite, got {value!r}")
@@ -119,6 +125,18 @@ class SecurityScoringEngine:
         unknown_tool_sensitivity: float = 25.0,
         fail_closed: bool = False,
     ) -> None:
+        # Reject bool before the range check. True passes ``0 <= True <= 100``
+        # and float(True) is 1.0, so it would become a live threshold (issue #983).
+        if isinstance(ask_threshold, bool):
+            raise ValueError(
+                "ask_threshold must be a real number within [0, 100], "
+                f"got {ask_threshold!r}"
+            )
+        if isinstance(deny_threshold, bool):
+            raise ValueError(
+                "deny_threshold must be a real number within [0, 100], "
+                f"got {deny_threshold!r}"
+            )
         if not (0.0 <= ask_threshold <= deny_threshold <= 100.0):
             raise ValueError(
                 f"Invalid thresholds: expected 0 <= ask ({ask_threshold}) <= deny ({deny_threshold}) <= 100"
