@@ -522,19 +522,7 @@ def _validated_window_thresholds(cfg: Config) -> None:
     bound is the cap rather than the nominal size. Cycle mode needs two full
     periods to fit in its scan window (``[A,B,A,B]``), so a window below
     ``2 * loop_cycle_min_period`` is dead the same way.
-
-    ``loop_cycle_min_period`` and ``loop_cycle_max_period`` are real ints
-    ``>= 1`` even when cycle mode is off (issue #986). ``0`` is not a disable
-    for these knobs (unlike ``loop_window_size`` / ``cascade_window_size``).
-    ``bool`` is a subclass of ``int`` and ``True >= 1``, so a boolean period
-    used to pass and made ``2 * True`` look like a period of 1.
     """
-    for name, value in (
-        ("loop_cycle_min_period", cfg.loop_cycle_min_period),
-        ("loop_cycle_max_period", cfg.loop_cycle_max_period),
-    ):
-        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
-            raise ValueError(f"{name} must be an integer >= 1; got {value!r}")
     # A zero window is a fail-safe disable (guarded by
     # test_zero_window_size_does_not_raise_under_scaling), not a config error,
     # so only constrain the threshold when the window can actually hold it.
@@ -560,18 +548,26 @@ def _validated_window_thresholds(cfg: Config) -> None:
                 f"many flagged steps inside a window of {cascade_limit}, which can "
                 "never hold, so the detector would never fire on any input"
             )
-    # Cycle mode is off by default; its window only has to be reachable when
-    # the scan is actually enabled.
-    if (
-        cfg.loop_cycle_enabled
-        and cfg.loop_cycle_window_size < 2 * cfg.loop_cycle_min_period
-    ):
-        raise ValueError(
-            f"loop_cycle_window_size must be at least 2 * "
-            f"loop_cycle_min_period ({2 * cfg.loop_cycle_min_period}) to hold "
-            f"two full periods; got {cfg.loop_cycle_window_size!r}. A shorter "
-            "window can never contain a repeat, so cycle mode would never fire"
-        )
+    # Cycle mode is off by default. Its period knobs are only consumed by the
+    # scan, so a disabled configuration keeps today's values, including 0
+    # (issue #986). When the scan is on, both periods are real ints >= 1.
+    # ``bool`` is a subclass of ``int`` and ``True >= 1``, so a boolean is
+    # rejected before the window-fit comparisons, where ``2 * True`` used to
+    # look like a period of 1.
+    if cfg.loop_cycle_enabled:
+        for name, value in (
+            ("loop_cycle_min_period", cfg.loop_cycle_min_period),
+            ("loop_cycle_max_period", cfg.loop_cycle_max_period),
+        ):
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                raise ValueError(f"{name} must be an integer >= 1; got {value!r}")
+        if cfg.loop_cycle_window_size < 2 * cfg.loop_cycle_min_period:
+            raise ValueError(
+                f"loop_cycle_window_size must be at least 2 * "
+                f"loop_cycle_min_period ({2 * cfg.loop_cycle_min_period}) to hold "
+                f"two full periods; got {cfg.loop_cycle_window_size!r}. A shorter "
+                "window can never contain a repeat, so cycle mode would never fire"
+            )
     # The scan needs two full periods of a candidate inside the window before
     # it will even test that candidate (``_minimal_period`` returns None as
     # soon as ``n < 2 * p``), so a max_period above half the effective window
