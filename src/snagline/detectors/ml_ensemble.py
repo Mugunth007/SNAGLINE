@@ -60,7 +60,17 @@ class MLOrchestrator:
         config: Config | None = None,
         model: Callable[[list[float]], float] | None = None,
     ) -> None:
-        self._base = list(detectors)
+        # None or an element without a callable observe is dead weight: the
+        # ensemble would AttributeError inside its own fail-open loop and drop
+        # every base signal (issue #982). A specific class is not required.
+        base = list(detectors)
+        for det in base:
+            if det is None or not callable(getattr(det, "observe", None)):
+                raise ValueError(
+                    "detectors must provide a callable observe; "
+                    f"got {det!r}"
+                )
+        self._base = base
         self._cfg = config or Config()
         self._model = model
         # A faulty base detector must not spam the logs on every step; mirror

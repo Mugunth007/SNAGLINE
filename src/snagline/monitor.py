@@ -301,6 +301,17 @@ class Monitor:
                 f"{type(sinks).__name__}"
             )
         self._detectors = list(detectors)
+        # A None or non-callable detector is a caller bug (issue #982):
+        # ingest would fail on ``None.observe`` inside the fail-open path and
+        # every event would vanish. Any object with a callable ``observe``
+        # (including a MagicMock) is accepted; a specific class is not required.
+        for detector in self._detectors:
+            if detector is None or not callable(getattr(detector, "observe", None)):
+                raise ValueError(
+                    "detectors must be a list or tuple of detector instances "
+                    "with a callable observe; "
+                    f"got {detector!r}"
+                )
         sink_list = list(sinks)
         # A None element is a caller bug (issue #945): dispatch would fail
         # on ``None.emit`` inside the fail-open sink path and every alert
@@ -312,6 +323,13 @@ class Monitor:
                 "sinks must be a list or tuple of alert sink instances; "
                 "got a None element"
             )
+        for sink in sink_list:
+            if not callable(getattr(sink, "emit", None)):
+                raise ValueError(
+                    "sinks must be a list or tuple of alert sink instances "
+                    "with a callable emit; "
+                    f"got {type(sink).__name__}"
+                )
         self._sinks = sink_list
         self._state = state_backend or default_state_backend()
         # Horizon-scale time axis (issue #92). Inert unless one of the opt-in
